@@ -98,7 +98,7 @@
   - `http://localhost/` redirects to HTTPS.
   - `docker compose ps` and `ss -tlnp`/`lsof -i` show only 80 and 443 published.
   - `docker compose logs api` shows JSON lines.
-- [ ] T367 [US2] CI image build. **Developer, by hand**: a job `docker` in `.github/workflows/ci.yml` builds `server/` and `client/` with `docker/setup-buildx-action` and `docker/build-push-action` (`push: false`); the developer adds `docker` to the required checks of the ruleset `main-protection`. Check:
+- [X] T367 [US2] CI image build. **Developer, by hand**: a job `docker` in `.github/workflows/ci.yml` builds `server/` and `client/` with `docker/setup-buildx-action` and `docker/build-push-action` (`push: false`); the developer adds `docker` to the required checks of the ruleset `main-protection`. Check:
   - the PR's CI run shows `backend`, `frontend` and `docker` green;
   - on a throwaway branch, a deliberately broken `server/Dockerfile` turns `docker` red;
   - the ruleset lists `docker` (GitHub API, as checked for feature 021).
@@ -162,7 +162,7 @@
   - The API sent no HSTS for `localhost`, because ASP.NET Core never sends HSTS to localhost (as `HstsTests` notes); Caddy's HSTS covers the client.
   - Stopped with `docker compose -p sep-localcheck down -v`, which removed the volumes.
   - Not checked here: data surviving `down`/`up` needs a schema, so it moves to T369 (analysis finding G1).
-- **T367**: waiting for the developer (`.github/workflows/ci.yml` and the ruleset; the `deploy/` exception does not cover `.github/`).
+- **T367** (developer, 2026-11-30): the `docker` job in `.github/workflows/ci.yml` was merged in PR #43. It builds `server/` and `client/` with `docker/setup-buildx-action@v3` and `docker/build-push-action@v6` (`push: false`, GitHub Actions cache). The ruleset `main-protection` requires the status checks `backend`, `frontend` and `docker`, read through the GitHub API on 2026-11-30.
 - **Observation for T386/T380** (not part of this feature's tasks): the client's page title is still the Vite template's `client` (`client/index.html`). NFR-012 asks for a Lithuanian interface, so this should be noted in the requirements verification.
 
 ## Phase 3: PR `022-db-migrations` — User Story 3 (P1)
@@ -279,7 +279,7 @@
   - with the `api` container stopped, it fails at step 1;
   - the captured output contains no `eyJ` (JWT prefix) and none of the generated passwords;
   - `shellcheck tests/smoke/smoke-test.sh` reports nothing, if shellcheck is installed; otherwise this is noted in the status notes.
-- [ ] T373 [US4] Server and GitHub Environment (plan R8, Security Risks). **Developer, by hand**, with no file in the repository:
+- [X] T373 [US4] Server and GitHub Environment (plan R8, Security Risks). **Developer, by hand**, with no file in the repository:
   - an Ubuntu 24.04 VPS;
   - the user `deploy`, in the `docker` group, with an ed25519 deploy key;
   - `PasswordAuthentication no` and `PermitRootLogin no`;
@@ -295,14 +295,14 @@
   - `sudo ufw status` lists only 22, 80 and 443;
   - `stat -c %a ~/smart-estimate/.env` is `600`;
   - the Environment page shows 4 secrets, 1 variable and the `main` rule.
-- [ ] T374 [US4] `.github/workflows/deploy.yml` (plan R7). **Developer, by hand**:
+- [X] T374 [US4] `.github/workflows/deploy.yml` (plan R7). **Developer, by hand**:
   - `workflow_run` of `CI` on `main`, run only on `success`, with the concurrency group `production`;
   - job `images` (`packages: write`), which pushes both images tagged with `head_sha` and `APP_VERSION=head_sha`;
   - job `deploy` (`environment: production`, `contents: read`), which uses `known_hosts` from the secret, runs `scp` of the three `deploy/` files, then `ssh … IMAGE_TAG=<sha> ./deploy.sh`;
   - job `smoke`, which runs `tests/smoke/smoke-test.sh` with `BASE_URL=https://${{ vars.SITE_ADDRESS }}` and `EXPECTED_VERSION=<sha>`.
 
   There is no third-party SSH action and no `StrictHostKeyChecking=no`. Check: the PR diff is reviewed against plan R7, and `actionlint` passes if it is available; the real proof is T375.
-- [ ] T375 [US4] First deployment. **Developer**:
+- [X] T375 [US4] First deployment. **Developer**:
   1. Merge PR 4. CI runs, then the deploy workflow.
   2. After the first push, set both GHCR packages to public and re-run the workflow if the pull failed.
 
@@ -311,18 +311,18 @@
   - `curl -sI http://$SITE_ADDRESS` gives a 308 to HTTPS;
   - `openssl s_client -connect $SITE_ADDRESS:443 -servername $SITE_ADDRESS` shows a Let's Encrypt issuer (SC-022-3);
   - the `/health` version equals the merge commit's SHA.
-- [ ] T376 [US4] Exposure and headers on production. Check:
+- [X] T376 [US4] Exposure and headers on production. Check:
   - from outside, `nc -zv <host> 3306` and `nc -zv <host> 8080` fail;
   - `curl -sI https://$SITE_ADDRESS/` shows the client CSP, HSTS, `nosniff`, `no-referrer` and `DENY`;
   - `curl -sI https://$SITE_ADDRESS/api/auth/me` shows 401 with the API's CSP and `X-Correlation-ID`;
   - on the server, `docker compose logs api --since 10m` shows the smoke test's requests as JSON lines with `TraceId`, without tokens or passwords (`grep -c eyJ` is `0`).
-- [ ] T377 [US4] Secret check (SC-022-5):
+- [X] T377 [US4] Secret check (SC-022-5):
   - `git ls-files | grep -E '(^|/)\.env$'` is empty;
   - `env.example` holds only placeholders;
   - the history scan of docs/security-review.md section 7 is repeated and finds nothing new;
   - in production, `docker run --rm --entrypoint env ghcr.io/<owner>/smart-estimate-api:<sha>` shows no secret, because secrets come only from the running container's environment;
   - the workflow logs show `***` wherever a secret is used.
-- [ ] T378 [US4] Rollback drill. **Developer**, on the server: run `IMAGE_TAG=<previous sha> ./deploy.sh`, then `IMAGE_TAG=<current sha> ./deploy.sh`, at a moment with no schema change between the two. Check: after each run, `/health` reports the expected SHA, and the smoke test, run from the developer's computer with `EXPECTED_VERSION` set, passes. The steps go into docs/deployment.md (T379).
+- [X] T378 [US4] Rollback drill. **Developer**, on the server: run `IMAGE_TAG=<previous sha> ./deploy.sh`, then `IMAGE_TAG=<current sha> ./deploy.sh`, at a moment with no schema change between the two. Check: after each run, `/health` reports the expected SHA, and the smoke test, run from the developer's computer with `EXPECTED_VERSION` set, passes. The steps go into docs/deployment.md (T379).
 
 **Status notes (2026-11-24)**:
 - **T372**: `tests/smoke/smoke-test.sh` (Bash, `set -euo pipefail`, executable; needs `curl`, `jq` and `openssl` and checks they are present).
@@ -347,8 +347,39 @@
     - the output of a passing run contains no `eyJ`, no `Bearer` and no 32-character hex string;
     - `shellcheck` 0.11.0 is clean.
   - Stack removed with `down -v`.
-- **T373, T374**: developer (server, GitHub Environment `production`, `.github/workflows/deploy.yml`; the `deploy/` exception does not cover `.github/`).
-- **T375–T378**: after T373 and T374.
+
+**Status notes (2026-11-30)**, from the developer's production run. No real address, IP, fingerprint or secret is recorded here.
+- **T373** (developer): Hetzner Cloud CPX12 in Helsinki, Ubuntu 24.04, 2 GB RAM plus 2 GB swap.
+  - User `deploy` in the `docker` group, without sudo; key-only SSH (`PasswordAuthentication no`).
+  - **Deviation**: `PermitRootLogin prohibit-password` (key only) instead of `no`. `deploy` has no sudo, so with `no` the server could no longer be administered over SSH. Passwords are still refused for every user. Recorded in docs/deployment.md section 2.1.
+  - ufw allows 22/tcp, 80/tcp, 443/tcp and 443/udp. 443/udp is HTTP/3, which Caddy serves (`443:443/udp` in the Compose file), so it is added to the task's 22, 80 and 443.
+  - `unattended-upgrades` is on; Docker Engine and the Compose plugin come from Docker's apt repository.
+  - `~/smart-estimate/.env`: mode 600, owner `deploy`, values from `openssl rand -hex 32`. The database name and user are free to choose; the server's differ from the `smart_estimate` example in `env.example`.
+  - GitHub Environment `production`: secrets `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY` (a separate ed25519 deploy key without a passphrase) and `SSH_KNOWN_HOSTS` (from `ssh-keyscan`, fingerprint compared with the provider's console); variable `SITE_ADDRESS`; deployment branches limited to `main`.
+- **T374** (developer): `.github/workflows/deploy.yml` merged in PR #45 (`5631a6f`). Its jobs are `images`, `deploy` and `smoke`, as in plan R7, with no third-party SSH action and no `StrictHostKeyChecking=no`.
+- **T375**: the first deployment succeeded in one run, with `images`, `deploy` and `smoke` all green.
+  - The server pulls the images without `docker login`, so both GHCR packages (`smart-estimate-api` and `smart-estimate-web`) were set to public after the first push (docs/deployment.md section 2.4).
+  - `/health` reported the deployed SHA.
+  - The smoke test runs over `https://` without `-k`, so a passing run also proves a publicly trusted certificate.
+  - HTTP to HTTPS (2026-11-30): `curl -sI http://<site>/` returns `HTTP/1.1 308 Permanent Redirect` with `Location: https://<site>/`.
+  - Certificate (SC-022-3, 2026-11-30): `openssl s_client … | openssl x509 -noout -issuer -dates` shows the issuer `C=US, O=Let's Encrypt, CN=YE2`, `notBefore=Nov 30 09:03:26 2026 GMT` and `notAfter=Feb 28 09:03:25 2027 GMT`.
+  - NFR-001 is recorded in docs/requirements-verification.md with the T386 checks.
+- **T376**, from outside:
+  - ports 3306 and 8080 time out;
+  - `https://<site>/` returns 200 with the client CSP, HSTS, `nosniff`, `no-referrer` and `X-Frame-Options: DENY`;
+  - `GET /api/auth/me` returns 401 with the API's CSP and `X-Correlation-ID`. This needs a real GET: `curl -I` sends HEAD and gets 405, so the task's `curl -sI` form does not work for this endpoint (docs/deployment.md section 6);
+  - on the server, the `api` log lines are JSON with `TraceId`, `grep -c eyJ` is `0`, and failed logins log an email hash only.
+- **T377**:
+  - `git ls-files` lists no `.env`, and `env.example` holds only `change-me` placeholders;
+  - no hex value of 32 or more characters was ever added in the history of `deploy/`;
+  - `docker run --rm --entrypoint env` on the production API image shows no `jwt`, `password`, `secret` or `connectionstrings` variable (count 0);
+  - the section 7 history scan was repeated by the agent on 2026-11-30 (233 commits, all branches). It found nothing new except the test constant `connection-secret-42` in `ProductionLoggingTests`, a dummy used to prove that connection strings are not logged (docs/security-review.md section 7);
+  - the Deploy workflow log (2026-11-30) shows `***` for `SSH_PRIVATE_KEY` and `SSH_KNOWN_HOSTS` in the "Prepare SSH" step.
+- **T378** (developer, on the server): rollback drill with `IMAGE_TAG=<5631a6f full sha> ./deploy.sh`, then `IMAGE_TAG=<a183b14 full sha> ./deploy.sh`.
+  - The two versions are the deploy workflow commit and the commit with `lang="lt"`, the Lithuanian title and the material-delete test (PR #46, NFR-011 and NFR-012 Met). There is no schema change between them.
+  - After each run, `/health` reported the expected SHA, and the smoke test, run from the developer's computer with `EXPECTED_VERSION`, passed 8 of 8.
+  - Each run made a backup, and 7 were kept.
+  - The steps are in docs/deployment.md section 5.
 
 ## Phase 5: PR `022-docs-release` — User Story 5 (P2)
 
@@ -356,7 +387,7 @@
 **Independent Test**: spec US5.
 **Who does what**: the agent writes the docs. README.md is edited only if the student approves the exception. The developer runs the production manual checks with the agent recording them, and creates the tag and the release.
 
-- [ ] T379 [P] [US5] docs/deployment.md. **Agent.** It covers:
+- [X] T379 [P] [US5] docs/deployment.md. **Agent.** It covers:
   - a hosting diagram;
   - server prerequisites and the first-time setup of T373;
   - every `.env` and GitHub Environment name, with how each is generated and no values;
@@ -374,9 +405,9 @@
   - `grep -oE '^\| (FR|NFR|BR)-[0-9]{3}' docs/requirements-verification.md | sort -u | wc -l` is 66;
   - the same list equals the IDs in docs/requirements.md (`diff`);
   - every test name cited exists (`grep` in `tests/`) (SC-022-6).
-- [ ] T381 [US5] README.md **(exception; needs the student's approval first, plan Complexity Tracking)**: "Project Status" (v1.0.0, deployed); a "Deployment" section (what runs where, the link to docs/deployment.md, no address or secret); the docker job and the deploy workflow in "Continuous Integration"; docs/deployment.md, docs/requirements-verification.md and docs/testing-strategy.md in "Documentation". Check: the status and CI text match `ci.yml` and `deploy.yml`. If approval is refused, the agent gives the text in the PR description and the developer pastes it by hand.
-- [ ] T382 [P] [US5] docs/architecture.md: technology rows for Docker Compose, Caddy and GHCR; a new section 5, "Hosting", with the container diagram, the network and ports, and the request path, including same-origin `/api`. Check: names and ports match `deploy/docker-compose.yml` and `deploy/Caddyfile`.
-- [ ] T383 [P] [US5] docs/security-review.md:
+- [X] T381 [US5] README.md **(exception; needs the student's approval first, plan Complexity Tracking)**: "Project Status" (v1.0.0, deployed); a "Deployment" section (what runs where, the link to docs/deployment.md, no address or secret); the docker job and the deploy workflow in "Continuous Integration"; docs/deployment.md, docs/requirements-verification.md and docs/testing-strategy.md in "Documentation". Check: the status and CI text match `ci.yml` and `deploy.yml`. If approval is refused, the agent gives the text in the PR description and the developer pastes it by hand.
+- [X] T382 [P] [US5] docs/architecture.md: technology rows for Docker Compose, Caddy and GHCR; a new section 5, "Hosting", with the container diagram, the network and ports, and the request path, including same-origin `/api`. Check: names and ports match `deploy/docker-compose.yml` and `deploy/Caddyfile`.
+- [X] T383 [P] [US5] docs/security-review.md:
   - section 7: the deployment column filled with the real places (server `.env`, GitHub Environment), and the T377 scan;
   - section 8: forwarded headers OK, with the T358 test names; CORS (same origin confirmed in production, T376); the hosted-client CSP served (T376);
   - section 9: JSON logs and the correlation id (T359, T360);
@@ -384,14 +415,14 @@
   - the "Reviewed" line updated.
 
   Check: every cited test name exists (`grep`).
-- [ ] T384 [P] [US5] docs/testing-strategy.md:
+- [X] T384 [P] [US5] docs/testing-strategy.md:
   - new test counts and the T357–T360 tests in section 1.5;
   - a smoke-test section;
   - section 4: "No end-to-end tests" narrowed (the smoke test drives the real API and MySQL, but there is still no browser test), and "Migrations are not tested" updated (the bundle runs on every deployment; drill T371);
   - section 5: the `docker` job and `deploy.yml`.
 
   Check: the counts match the output of `dotnet test` and `npm run test` on the PR.
-- [ ] T385 [P] [US5] docs/releases/v1.0.0.md, the release notes. **Agent.** They list:
+- [X] T385 [P] [US5] docs/releases/v1.0.0.md, the release notes. **Agent.** They list:
   - what is included (features 001–022, by user-facing capability);
   - how to reach and run it (link to docs/deployment.md);
   - known limitations (docs/security-review.md Accepted limitations, docs/testing-strategy.md section 4);
@@ -425,6 +456,64 @@
     - NFR-013: only Chrome checks are recorded;
     - NFR-014: no test asserts which personal fields are stored.
   - **To update in T386**: the NFR-001 row (Pending first deployment (T375/T386)) and the production-only items in the summary. Those items are health on the server, the production smoke test, and T376–T378. The production checks for NFR-008, NFR-009 and NFR-013 also go in their rows then. T380 is final only after T386 (see Dependencies).
+  - Since then, PR #46 made NFR-011 and NFR-012 Met: 59 Met, 3 Partially met, 3 Deferred, 1 Pending first deployment.
+
+**Status notes (2026-11-30)**, branch `022-docs-release`, one commit per document:
+- **T379**: `docs/deployment.md` covers:
+  - the hosting diagram;
+  - the server prerequisites and the T373 setup, with the `PermitRootLogin prohibit-password` deviation and its reason;
+  - every `.env` and GitHub Environment name with how it is generated, and no values;
+  - public GHCR packages;
+  - the flow CI → images → `deploy.sh` → smoke;
+  - the gotcha that every `docker compose` command on the server needs `IMAGE_TAG=$(cat .deployed-tag)`;
+  - the migration rule (additive only, or accepted downtime), backups, and a restore drill plus a real restore;
+  - rollback (the T378 drill);
+  - logs and following one `X-Correlation-ID` through Caddy and the API, including the expected Data Protection warning (T362 observation);
+  - the health endpoints and the smoke test;
+  - the smoke-company cleanup SQL;
+  - switching to a real domain with the staging CA first;
+  - troubleshooting for the certificate, 502, 503, a failed migration, the readiness timeout, the GHCR pull, `IMAGE_TAG` and 429.
+
+  Checks:
+  - `grep` for IPv4 addresses (other than `172.30.0.0` and `127.0.0.1`), `*.sslip.io` hosts other than `<server-ip>.sslip.io`, hex strings of 32 or more characters, `SHA256:` fingerprints, JWTs, private keys, `ssh-ed25519` keys and GitHub tokens: all empty. The only domains are sslip.io, ghcr.io, docker.io and letsencrypt.org.
+  - **Cleanup SQL tried** on 2026-11-30 against a throwaway `mysql:8.4` migrated by the bundle of a locally built API image. The published image is amd64-only and the Mac is arm64. With two smoke companies (one with a material) and one other company, it listed and deleted the 2 smoke companies; their users and material were removed by the cascade, and the other company stayed. The containers, network and image were removed afterwards.
+  - Cross-check against T366–T378: the deploy, rollback, smoke, log, `IMAGE_TAG` and backup commands were run there, or are the ones the workflow runs.
+  - **Not run** (they are procedures for later, written from the drills): the real restore (only the scratch-database restore was drilled, in T370), the domain switch, and the troubleshooting commands. The T373 setup steps are written from the developer's description of the server, not from a log of the exact commands typed.
+- **T381** (README exception approved by the student on 2026-11-30):
+  - "Project Status" now says v1.0.0, deployed;
+  - a new "Deployment" section says what runs where and links docs/deployment.md, with no address or secret;
+  - "Continuous Integration" now has three jobs, including `docker`, and the ruleset's three required checks, plus a "Deployment workflow" subsection;
+  - "Documentation" lists the docs.
+
+  Check: the jobs, conditions and steps match `ci.yml` (`backend`, `frontend`, `docker`) and `deploy.yml` (`images`, `deploy`, `smoke`; only after a successful CI run for a push; concurrency `production`; `EXPECTED_VERSION`).
+- **T382**: `docs/architecture.md` has:
+  - technology rows for hosting (Docker Compose), the web server and TLS (Caddy 2.11) and the container registry (GHCR);
+  - `deploy/` and `tests/smoke/` in the repository tree;
+  - a new section 5, "Hosting": the containers, the network and ports, the request path with same-origin `/api`, and the deployment.
+
+  Check: every service, image, port, volume, the subnet `172.30.0.0/24`, the `migrate` profile and entry point, and the Caddy routes and headers match `deploy/docker-compose.yml` and `deploy/Caddyfile`.
+- **T383**: `docs/security-review.md`:
+  - section 7: the deployment column (server `.env` and GitHub Environment), the SSH key row, and the T377 scan repeated;
+  - section 8: the forwarded-headers row with the T358 tests, CORS same-origin confirmed in production, and new rows for the hosted-client CSP and the exposed services (T376);
+  - section 9: production logs and the correlation id (T359, T360);
+  - section 10: the base images, `dotnet-ef` and the new Docker actions;
+  - the "Reviewed" line updated.
+
+  Check: all 125 cited `Class.Method` names exist in `tests/server`, each in its own class file.
+- **T384**: `docs/testing-strategy.md`:
+  - counts from the run on 2026-11-30 at `a183b14`. `dotnet test server/SmartEstimatePlatform.slnx`: Passed 478, Failed 0 (292 methods: 237 `[Fact]` and 55 `[Theory]`; unit 134, service 16, integration 328). `npm run test`: 20 files, 128 tests passed;
+  - the T357–T360 tests in section 1.5;
+  - a smoke-test section (1.7) and a production-checks row in section 3;
+  - section 4 updated for end-to-end tests and migrations;
+  - section 5 now covers the `docker` job, `deploy.yml` and the ruleset. Its required checks are `backend`, `frontend` and `docker`, read through the GitHub API on 2026-11-30.
+
+  Check: the counts equal the test output, and the naming counts (96 three-part, 195 two-part, 1 other) were recounted from the source.
+- **T385**: `docs/releases/v1.0.0.md` covers what is included (features 001–022 by capability, noting that 017 was never used), how to reach and run it, known limitations (security-review Accepted limitations, testing-strategy section 4, the partly met NFRs, operations) and the deferred FR-025, FR-028 and FR-029.
+
+  Checks:
+  - every feature folder in `specs/` (21 folders) appears as `specs/<folder>`;
+  - the "What is included" section mentions none of FR-025, FR-028, FR-029, copying, PDF or categories.
+- Open: T386 (production manual checks, developer) and T387 (tag and release, developer).
 
 ## Phase 6: Polish (after each PR)
 

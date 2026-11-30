@@ -3,7 +3,7 @@
 Project: Smart Estimate Platform
 Scope: ASP.NET Core API (`server/SmartEstimatePlatform.Api`, .NET 10), React/Vite client (`client/`), MySQL.
 Method: asset identification, threat modelling, code review against the OWASP Top 10 and OWASP ASVS, automated tests for negative cases.
-Reviewed: originally written on 2026-11-23 against `main` at `a06120d` (after PR #26); every statement was checked against the code, and file and test names are the evidence. The findings were then fixed by PRs #27–#31 (feature 021, section 13), and this document was updated with each of them: statuses, tests and the current behaviour.
+Reviewed: originally written on 2026-11-23 against `main` at `a06120d` (after PR #26); every statement was checked against the code, and file and test names are the evidence. The findings were then fixed by PRs #27–#31 (feature 021, section 13), and this document was updated with each of them: statuses, tests and the current behaviour. Updated on 2026-11-30 for the deployment (feature 022, PRs #38–#46) against `main` at `a183b14`: sections 7–10 now describe the production server, and the production checks T376 and T377 of `specs/022-deployment/tasks.md` are recorded.
 
 Status legend: **OK** = control exists and is tested; **PARTIAL** = control exists, test or detail missing; **GAP** = missing, fix planned; **FIXED** = was a finding, now fixed and tested.
 
@@ -143,8 +143,9 @@ Searches run on 2026-11-23 over the tracked files in `server/`, `tests/` and `cl
 
 | Secret | Local | CI | Deployment |
 |---|---|---|---|
-| `ConnectionStrings:DefaultConnection` | .NET user secrets (`UserSecretsId` in `SmartEstimatePlatform.Api.csproj`); the app refuses to start without it (`Program.cs`) | not needed: CI (`.github/workflows/ci.yml`, since PR #27) runs the tests, which replace it with in-memory SQLite (`ApiFactory`) | environment variable `ConnectionStrings__DefaultConnection` |
-| `Jwt:Key` | .NET user secrets; at least 32 characters, checked at start-up | CI sets a dummy `Jwt__Key` in the workflow env (`.github/workflows/ci.yml`, since PR #27); the tests themselves use the constant `ApiFactory.JwtKey` ("integration-test-signing-key-…"). Neither is a real secret | environment variable `Jwt__Key` |
+| `ConnectionStrings:DefaultConnection` | .NET user secrets (`UserSecretsId` in `SmartEstimatePlatform.Api.csproj`); the app refuses to start without it (`Program.cs`) | not needed: CI (`.github/workflows/ci.yml`, since PR #27) runs the tests, which replace it with in-memory SQLite (`ApiFactory`) | built by `deploy/docker-compose.yml` from `MYSQL_DATABASE`, `MYSQL_USER` and `MYSQL_PASSWORD` in the server's `~/smart-estimate/.env` (mode 600, owner `deploy`, values from `openssl rand -hex 32`) and passed to the `api` and `migrate` containers as `ConnectionStrings__DefaultConnection`. The application user is not root; `MYSQL_ROOT_PASSWORD` is given only to the `mysql` container |
+| `Jwt:Key` | .NET user secrets; at least 32 characters, checked at start-up | CI sets a dummy `Jwt__Key` in the workflow env (`.github/workflows/ci.yml`, since PR #27); the tests themselves use the constant `ApiFactory.JwtKey` ("integration-test-signing-key-…"). Neither is a real secret | `JWT_KEY` in the server's `.env` (`openssl rand -hex 32`), passed to the containers as `Jwt__Key` |
+| SSH deploy key and host key | — | — | GitHub Environment `production` (deployment branches: `main` only): secrets `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY` (a separate ed25519 key used only for deployment, no passphrase) and `SSH_KNOWN_HOSTS` (from `ssh-keyscan`, fingerprint compared with the provider's console). The deploy workflow writes the key to a mode-600 file and keeps host key checking on. It never sends the application secrets: `.env` stays on the server |
 
 Checks run on 2026-11-23:
 - Tracked config: `appsettings.json` holds only logging, `AllowedHosts` and the JWT issuer, audience and lifetime; no key or connection string. `appsettings.Development.json` exists locally but is ignored (`.gitignore` line 22) and has never been committed. `Properties/launchSettings.json` holds only URLs and `ASPNETCORE_ENVIRONMENT`.
@@ -152,7 +153,13 @@ Checks run on 2026-11-23:
 - `.gitignore` covers `.env`, `.env.*`, `*.user`, `appsettings.Development.json`, `appsettings.*.local.json`, `*.db`, `server/.mcp.json`. `secrets.json` is not listed, but user secrets are stored outside the repository (`~/.microsoft/usersecrets/`), so it does not need to be.
 - History (175 commits, all branches): `git log -p -S"Password="` finds only the documented dummy `Server=localhost;Database=unused;User=unused;Password=unused` in spec quickstarts; `git log -p -G'Jwt__Key|Jwt:Key|"Key":'` finds only the test key and the start-up check; `git log -p -S"Jwt"` and `-S"Key"` find code and docs only. A pattern scan for GitHub tokens, API keys, AWS keys and private keys found nothing. No secret file was ever added and deleted.
 
-Result: no real secret in tracked files or history. OK.
+Checks repeated on 2026-11-30 for the deployment (T377):
+- `git ls-files | grep -E '(^|/)\.env$'` is empty: no `.env` is tracked. `deploy/env.example` holds only placeholders (`change-me`, `change-me.sslip.io`) and the example names `smart_estimate`.
+- History (233 commits, all branches): `git log --all -p -S"Password="` finds, besides the dummy above, only the Compose file's `${MYSQL_PASSWORD:?…}` reference, spec text, and the test constant `Server=db.internal;…;Password=connection-secret-42` in `ProductionLoggingTests`, which the test uses to prove that a connection string is never logged. In the history of `deploy/`, no added line holds a hex value of 32 or more characters (the length `openssl rand -hex` produces). The pattern scan (GitHub tokens, AWS keys, private keys, Slack tokens, JWTs) found nothing, and no `.env`, key, `secrets.json` or `.sql` dump was ever added and deleted.
+- Images: `docker run --rm --entrypoint env` on the production API image lists no variable whose name contains `jwt`, `password`, `secret` or `connectionstrings` (count 0). The secrets exist only in the running containers' environment, which only the `deploy` user (the `docker` group) can inspect. The `server/` and `client/` `.dockerignore` files exclude `.env*` and `appsettings.Development.json` from the build context.
+- Workflow logs: the Deploy workflow log (2026-11-30) shows `***` for `SSH_PRIVATE_KEY` and `SSH_KNOWN_HOSTS` in the "Prepare SSH" step, so GitHub masks the secrets (the last item of T377).
+
+Result: no real secret in tracked files, history or images. OK.
 
 ## 8. Secure communication
 
@@ -160,11 +167,14 @@ From `server/SmartEstimatePlatform.Api/Program.cs`:
 
 | Item | Finding | Status |
 |---|---|---|
-| HTTPS | `UseHttpsRedirection()` always; `UseHsts()` outside Development. With the `http` launch profile, the development warning "Failed to determine the https port for redirect" is expected and harmless: there is no HTTPS port, so nothing is redirected. In production the host must listen on HTTPS | OK (`HstsTests.OutsideDevelopment_ResponseHasStrictTransportSecurity`, `HstsTests.InDevelopment_ResponseHasNoStrictTransportSecurity`) |
-| CORS | No `AddCors`/`UseCors`, so the browser's same-origin policy refuses cross-origin reads. The client reaches the API through the Vite dev proxy (`client/vite.config.ts`, `/api` → `http://localhost:5084`), so no CORS is needed. If the client is ever hosted on a different origin, a named policy with only that origin must be added | OK by design, no test |
+| HTTPS | `UseHttpsRedirection()` always; `UseHsts()` outside Development. With the `http` launch profile, the development warning "Failed to determine the https port for redirect" is expected and harmless: there is no HTTPS port, so nothing is redirected. In production Caddy terminates TLS with a Let's Encrypt certificate and redirects HTTP to HTTPS (308, seen on the local stack in T366); the API listens on HTTP inside the Docker network and sees the forwarded scheme (next row). The smoke test runs over `https://` without `-k` after every deployment, so a certificate that is not publicly trusted fails it | OK (`HstsTests.OutsideDevelopment_ResponseHasStrictTransportSecurity`, `HstsTests.InDevelopment_ResponseHasNoStrictTransportSecurity`, `ForwardedHeadersTests.ForwardedHttps_IsNotRedirectedAndGetsHsts`) |
+| Forwarded headers | Since feature 022 (T358), `UseForwardedHeaders` runs first and accepts `X-Forwarded-For` and `X-Forwarded-Proto` only from `ReverseProxy:TrustedNetwork` (the Compose network `172.30.0.0/24`), for one hop. The same headers from any other address are ignored, so a client cannot choose its own address for the rate limiter. Outside Development the app refuses to start without a valid CIDR | OK (`ForwardedHeadersTests.TrustedProxy_RateLimitUsesTheForwardedAddress`, `ForwardedHeadersTests.UntrustedSource_ForwardedHeadersAreIgnored`, `ForwardedHeadersTests.ForwardedHttps_IsNotRedirectedAndGetsHsts`, `ForwardedHeadersTests.MissingTrustedNetwork_StopsTheAppOutsideDevelopment`, `ForwardedHeadersTests.MissingTrustedNetwork_IsAllowedInDevelopment`) |
+| CORS | No `AddCors`/`UseCors`, so the browser's same-origin policy refuses cross-origin reads. Locally the client reaches the API through the Vite dev proxy (`client/vite.config.ts`, `/api` → `http://localhost:5084`). In production Caddy serves the client and proxies `/api/*` to the API on the same origin (`deploy/Caddyfile`), confirmed on 2026-11-30 (T376): the client loads from `https://<site>/` and its API calls go to `https://<site>/api/…`. No CORS is needed. If the client is ever hosted on a different origin, a named policy with only that origin must be added | OK by design (same origin confirmed in production, T376) |
 | Allowed hosts | `appsettings.json` keeps `"*"` for local runs; outside Development the app refuses to start unless the `AllowedHosts` environment variable lists the host names (`Program.cs`), so host filtering is on (docs/architecture.md section 4) | OK (`HostFilteringTests.UnknownHost_IsRejectedOutsideDevelopment`, `HostFilteringTests.WildcardHosts_StopTheAppOutsideDevelopment`) |
 | Cookies | Not used: the token is sent in the `Authorization: Bearer` header, so cookie flags and CSRF do not apply | OK by design |
-| Security headers | None of `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` / `frame-ancestors`, `Referrer-Policy`, `Content-Security-Policy` was set before feature 021. Now an inline middleware in `Program.cs` adds all four to every response, including 401/403/404/500, through `Response.OnStarting`, so the exception handler cannot drop them. The hosted client's own CSP is a deployment setting (docs/architecture.md section 4) | OK (`SecurityHeadersTests.EveryResponse_HasTheSecurityHeaders`) |
+| Security headers | None of `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` / `frame-ancestors`, `Referrer-Policy`, `Content-Security-Policy` was set before feature 021. Now an inline middleware in `Program.cs` adds all four to every response, including 401/403/404/500, through `Response.OnStarting`, so the exception handler cannot drop them | OK (`SecurityHeadersTests.EveryResponse_HasTheSecurityHeaders`) |
+| Hosted-client CSP | Served by Caddy since feature 022 (`deploy/Caddyfile`, T365): the policy of docs/architecture.md section 4 plus `nosniff`, `no-referrer`, `X-Frame-Options: DENY` and HSTS (`max-age=31536000`). Checked in production on 2026-11-30 (T376): `https://<site>/` returns 200 with that CSP, HSTS, `nosniff`, `no-referrer` and `DENY`; `GET /api/auth/me` returns 401 with the API's own CSP and `X-Correlation-ID` (with a GET: `curl -I` sends HEAD, which gets 405) | OK (manual, T366 locally and T376 in production) |
+| Exposed services | Only Caddy publishes ports (80, 443, 443/udp); MySQL (3306) and the API (8080) are reachable only inside the Docker network. ufw allows only 22/tcp, 80/tcp, 443/tcp and 443/udp. Checked from outside on 2026-11-30 (T376): 3306 and 8080 time out | OK (manual, T376) |
 | Rate limiting | Built-in rate limiter (`Controllers/AuthRateLimiting.cs`, `[EnableRateLimiting]` on register and login): fixed window per client IP, default 10 requests per 60 s shared by both, configurable in `RateLimiting:Auth`; over the limit 429 `ProblemDetails` with `Retry-After`. Behind a reverse proxy the forwarded address must be configured first (docs/architecture.md section 4) | OK (`RateLimitTests.Login_OverTheLimit_Returns429`, `RateLimitTests.Register_OverTheLimit_Returns429`) |
 
 ## 9. Logging and error handling
@@ -179,6 +189,14 @@ Since feature 021 the services and two HTTP handlers log security events with `I
 | Cross-company access (404) | Warning "Not found: user {UserId} {Method} {Path}" from `DomainExceptionHandler`. A foreign ID and a missing ID look the same by design, so every `NotFoundException` is logged | 404 `ProblemDetails` "Not found" | OK (`SecurityLoggingTests.AnotherCompanysId_IsLoggedAsNotFound`) |
 | Important actions (confirm estimate, remove Viewer, reset password, delete material/work/catalog section/project) | Information "… by user {UserId}" with the entity id (`EstimateService`, `TeamService`, `MaterialService`, `WorkService`, `CatalogSectionService`, `ProjectService`). Removing lines or sections inside a Draft estimate is editing, not logged | normal response | OK (`SecurityLoggingTests.RemoveViewer_IsLogged`, `SecurityLoggingTests.EveryOtherSecurityEvent_IsLogged`) |
 | Unhandled exception | Yes: the exception-handler middleware logs it at `Error` with the stack trace | generic 500 `ProblemDetails`, no type, message or stack trace | OK (`UnexpectedErrorTests.UnexpectedFailure_Returns500WithoutTechnicalDetails`) |
+
+Production logs (feature 022, T359, T360):
+- Outside Development the console log is JSON, one entry per line, with UTC timestamps and the request's scopes (`TraceId`, `SpanId`, `RequestId`, `RequestPath`). Docker keeps it in `json-file` logs of 10 MB × 3 per container.
+- Every response carries `X-Correlation-ID`, the request's W3C trace id. It equals the log entries' `TraceId` and a `ProblemDetails` body's `traceId`, so one request can be followed through Caddy's access log and the API's log (docs/deployment.md section 6).
+- Caddy's JSON access log redacts the `Authorization` header (seen in T366).
+- Tests: `ProductionLoggingTests.OutsideDevelopment_ConsoleIsJsonWithScopes`, `ProductionLoggingTests.InDevelopment_ConsoleIsNotJson`, `ProductionLoggingTests.Requests_LogNoKeyOrConnectionString`, `CorrelationIdTests.EveryResponse_HasACorrelationId`, `CorrelationIdTests.ProblemDetailsTraceId_ContainsTheCorrelationId`, `CorrelationIdTests.LogEntriesOfARequest_CarryTheCorrelationId`.
+- Production check on 2026-11-30 (T376): the API log lines are JSON with `TraceId`, `grep -c eyJ` (the JWT prefix) over them is `0`, and failed logins log an email hash only.
+- The health endpoints (`/health`, `/health/ready`) are public and reveal only the status and the commit SHA, never an exception or host name (`HealthEndpointTests.Ready_WithBrokenDatabase_Returns503WithoutDetails`).
 
 Error handling:
 - `UseExceptionHandler()` + `AddProblemDetails()` + `DomainExceptionHandler` (`Controllers/DomainExceptionHandler.cs`) map domain exceptions to 400/401/404/409/423. Duplicate errors use fixed texts so they do not echo the email or name (`ErrorResponseTests.*`).
@@ -214,6 +232,23 @@ Results:
 | xUnit, Microsoft.AspNetCore.Mvc.Testing, Microsoft.EntityFrameworkCore.Sqlite, Microsoft.NET.Test.Sdk | tests | yes | keep |
 | react, react-dom, react-router-dom | frontend runtime | yes | keep |
 | vite, @vitejs/plugin-react, typescript, tailwindcss, @tailwindcss/vite, vitest, jsdom, @testing-library/react, @testing-library/user-event, eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals, @types/react, @types/react-dom, @types/node | build, lint, tests | yes (imports, `eslint.config.js`, `vite.config.ts`, `tsconfig.node.json` types) | keep; eslint and typescript-eslint updated by T018 (F11, FIXED) |
+
+Deployment supply chain (feature 022), checked on 2026-11-30:
+
+| Item | Version | Publisher | Decision |
+|---|---|---|---|
+| `mcr.microsoft.com/dotnet/sdk:10.0` | .NET 10 SDK (build stage only) | Microsoft | keep; not in the final image |
+| `mcr.microsoft.com/dotnet/aspnet:10.0` | ASP.NET Core 10 runtime; runs as the non-root `app` user (1654) | Microsoft | keep |
+| `node:22-alpine` | Node 22, the CI version (build stage only) | Docker Official Image | keep; not in the final image |
+| `caddy:2.11-alpine` | Caddy 2.11, pinned to the minor version so patches arrive | Docker Official Image | keep |
+| `mysql:8.4` | MySQL 8.4 LTS | Docker Official Image | keep |
+| `dotnet-ef` 10.0.12 | builds the migrations bundle (build stage only) | Microsoft (NuGet) | keep; matches the EF Core version |
+| `docker/setup-buildx-action@v3`, `docker/build-push-action@v6` | CI `docker` job and deploy `images` job | Docker | keep |
+| `docker/login-action@v3` | GHCR login in the deploy `images` job (with `GITHUB_TOKEN`, `packages: write` only there) | Docker | keep |
+
+- The images use version tags from official publishers, and the actions are pinned to major versions from official publishers. A digest pin would be stricter but would stop security patches until someone updates it; the images are rebuilt on every deployment, so patched base images arrive with the next push to `main`.
+- No third-party SSH action is used: the deploy job calls `ssh` and `scp` itself, with `known_hosts` from a secret.
+- The GHCR packages are public. They contain no secret (section 7), and the repository itself is public.
 
 Since PR #27 these audits run automatically: CI (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`. It builds and tests the server and the client, fails on any vulnerable NuGet package (`dotnet list package --vulnerable --include-transitive`) and runs `npm audit --omit=dev --audit-level=moderate`. The full `npm audit` (dev tools included) and the `--outdated` checks are still run by hand (F10, FIXED).
 
