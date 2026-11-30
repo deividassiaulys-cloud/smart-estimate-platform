@@ -2,16 +2,15 @@
 
 This document accounts for every requirement in [docs/requirements.md](requirements.md): 34 functional requirements (FR-001–FR-034), 14 non-functional requirements (NFR-001–NFR-014) and 18 business rules (BR-001–BR-018), 66 IDs in all (spec 022, task T380).
 
-Prepared on 2026-11-25 from the state of `main` at `6fda463` (PR #43). The site has **not been deployed yet**: T373–T378 and T386 of `specs/022-deployment/tasks.md` are still open, and `.github/workflows/deploy.yml` does not exist on `main` yet.
+Prepared on 2026-11-25 from the state of `main` at `6fda463` (PR #43). Updated by PR #46 (NFR-011, NFR-012) and on 2026-11-30 with the production manual checks of T386 (`specs/022-deployment/tasks.md`) for NFR-001, NFR-008, NFR-009 and NFR-013. The site was first deployed on 2026-11-30 (T375); T375–T378 are recorded in `specs/022-deployment/tasks.md`. `<site>` stands for the production address, which is not written in this repository.
 
 ## Summary
 
 | Status | Count | IDs |
 |---|---|---|
-| Met | 59 | every ID not listed below |
-| Partially met | 3 | NFR-009, NFR-013, NFR-014 |
+| Met | 61 | every ID not listed below |
+| Partially met | 2 | NFR-013, NFR-014 |
 | Deferred | 3 | FR-025, FR-028, FR-029 |
-| Pending first deployment (T375/T386) | 1 | NFR-001 |
 | **Total** | **66** | |
 
 **Deferred** (as in [specs/deferred-features.md](../specs/deferred-features.md); none of them is a Must have):
@@ -20,18 +19,13 @@ Prepared on 2026-11-25 from the state of `main` at `6fda463` (PR #43). The site 
 - FR-028: PDF export (Should have).
 - FR-029: categories and filtering (Could have).
 
-**Pending first deployment.** These can only be proven on the real server, and none of them has been done yet:
+**Production checks (2026-11-30).** The first deployment (T375), the exposure and header checks (T376), the secret check (T377) and the rollback drill (T378) are recorded in `specs/022-deployment/tasks.md`. The smoke test passes 8 of 8 against `https://<site>` after every deployment. The manual checks of T386 were made on version `041490168214cb061acf1bf641072813d82a42ce` (PR #47). The later commits on `main` change only the Dashboard quick actions ("Skyriai", PR #48) and documentation, nothing that affects these checks. Their results are in the rows of NFR-001, NFR-008, NFR-009 and NFR-013.
 
-- NFR-001: HTTPS only, with a valid certificate (T375, T386).
-- `/health` and `/health/ready` on the server, and the version matching the merge commit (T375).
-- The smoke test (`tests/smoke/smoke-test.sh`) against the production address. So far it has passed only against the local stack (T372).
-- Exposure and headers in production (T376), the secret check (T377) and the rollback drill (T378).
-- The production manual checks for NFR-008, NFR-009 and NFR-013 (T386).
+The NFR-009 measurement left a throwaway company, `perf-<UTC timestamp>@perf.invalid`, in production, with 20 materials, 20 works, one project and the 200-line estimate. It holds no personal data and is removed with the same kind of cleanup SQL as the smoke companies (docs/deployment.md section 8), with the pattern `'perf-%@perf.invalid'` instead of `'smoke-%@smoke.invalid'`.
 
 **Partially met, in short:**
 
-- NFR-009: no load or recalculation time has been measured.
-- NFR-013: only Chrome checks are recorded. Edge, Firefox and Safari have not been tested.
+- NFR-013: Firefox and Edge were not tested, only one version of Chrome and Safari was tested, and it is not shown that they are the latest.
 - NFR-014: the entity holds only the needed fields, but no test asserts this.
 
 ### How to read the evidence column
@@ -84,19 +78,19 @@ Prepared on 2026-11-25 from the state of `main` at `6fda463` (PR #43). The site 
 
 | ID | Status | Evidence | Reason (if not Met) |
 |---|---|---|---|
-| NFR-001 | Pending first deployment (T375/T386) | Specs `specs/012-cross-cutting-requirements` (T231) and `specs/022-deployment`; PRs #18, #39 and #40. Tests: `HstsTests.OutsideDevelopment_ResponseHasStrictTransportSecurity`, `ForwardedHeadersTests.ForwardedHttps_IsNotRedirectedAndGetsHsts`. Manual (T366, 2026-11-24, local stack only): `http://localhost/` gave a 308 redirect to HTTPS, and `https://localhost/` sent HSTS over Caddy's local certificate. | HTTPS with a valid public certificate can only be proven on the deployed site. T375 (308 redirect and the Let's Encrypt issuer) and T386 have not been done yet. |
+| NFR-001 | Met | Specs `specs/012-cross-cutting-requirements` (T231) and `specs/022-deployment`; PRs #18, #39 and #40. Tests: `HstsTests.OutsideDevelopment_ResponseHasStrictTransportSecurity`, `ForwardedHeadersTests.ForwardedHttps_IsNotRedirectedAndGetsHsts`. Manual (T366, 2026-11-24, local stack): `http://localhost/` gave a 308 redirect to HTTPS. Production (T386, with T375 and T376, 2026-11-30): `http://<site>/` returns `308 Permanent Redirect` to `https://<site>/`; the certificate is issued by Let's Encrypt (`CN=YE2`) and valid from 2026-11-30 to 2027-02-28; HSTS is sent; the smoke test runs over HTTPS without `-k` after every deployment. | |
 | NFR-002 | Met | Specs `specs/001-company-registration` and `specs/021-security-hardening`; PRs #1 and #27. Tests: `PasswordHashingTests.StoredHash_IsNotThePlainPassword`. | |
 | NFR-003 | Met | Spec `specs/001-company-registration`; PR #1. Tests: `RequestValidationTests.RegisterRequest_PasswordShorterThan8Characters_IsRejected`, `RequestValidationTests.RegisterRequest_PasswordExactly8Characters_IsAccepted`, `RegisterAsyncTests.RegisterAsync_PasswordExactly8Characters_IsAccepted`, `ErrorResponseTests.Register_WeakPassword_Returns400AndCreatesNothing`, `RequestValidationTests.CreateViewerRequest_WeakPassword_IsRejected`, `RequestValidationTests.ResetPasswordRequest_ChecksTheLength`. | |
 | NFR-004 | Met | Spec `specs/002-user-login`; PR #5. Tests: `LoginAsyncTests.LoginAsync_FiveFailuresWithin10Minutes_LocksAccount`, `LoginAsyncTests.LoginAsync_WhileLocked_CorrectPasswordIsRejectedWithMinutesRemaining`, `LoginAsyncTests.LoginAsync_After15Minutes_WorksAgain`, `LoginAsyncTests.LoginAsync_StreakOlderThan10Minutes_StartsOver`, `ErrorResponseTests.Login_FifthFailure_Returns423WithMinutesRemaining`. | |
 | NFR-005 | Met | Specs `specs/011-company-data-isolation`, `specs/009-role-based-estimate-viewing` and `specs/021-security-hardening`; PRs #6, #16 and #29. The tests listed for FR-006, FR-007 and FR-026, which include requests for another company's data by id, for example `EstimateIsolationTests.AnotherCompanysEstimate_IsNotFoundForEveryEndpoint` and `SecurityLoggingTests.AnotherCompanysId_IsLoggedAsNotFound`. | |
 | NFR-006 | Met | Specs `specs/007-estimate-creation-and-calculation` and `specs/016-price-norm-precision`; PRs #14 and #22. Tests: `MoneyRoundingTests.Round_HalvesGoAwayFromZero`, `EstimateCalculatorTests.Total_IsTheSumOfTheRoundedParts`, `EstimateCalculatorTests.PrecisePricesAndNorms_AreUsedUnroundedAndOnlyAmountsAreRounded`, `NumberPrecisionModelTests.Column_HasTheConfiguredPrecisionAndScale`, `Precision.test.tsx` "the materials list shows prices with 2 to 4 decimal places". | |
 | NFR-007 | Met | Spec `specs/010-estimate-export`; PR #17. Tests: `EstimateExportTests.FormulaLikeNames_AreExportedAsTextNotFormulas`, `EstimateExportTests.Export_WritesNumberCellsWithFormatsAndNoFormulas`. | |
-| NFR-008 | Met | Specs `specs/012-cross-cutting-requirements` and `specs/020-fit-tables`; PRs #18 and #26. Tests: `Layout.test.tsx` "list cells carry the labels the cards show below 768 px", `FitTables.test.tsx` "the materials and works lists wrap long names and keep their row actions". Manual: T228 (spec 012; marked done, but no measured values recorded); T333 (spec 019, 2026-11-21: screens at 360 px and 1920 px pass); T344 (spec 020, 2026-11-21: 1280 px and 1920 px with no sideways scroll; at 360 px the lists are cards and only the editor table scrolls inside its frame). | (Met locally. T386 repeats the check on the live site.) |
-| NFR-009 | Partially met | Spec `specs/012-cross-cutting-requirements`. No test or recorded measurement found. Only planned: T386 (a 200-line estimate on the live site, measured in the browser's tools). | No load time or recalculation time has been measured or recorded anywhere yet. |
+| NFR-008 | Met | Specs `specs/012-cross-cutting-requirements` and `specs/020-fit-tables`; PRs #18 and #26. Tests: `Layout.test.tsx` "list cells carry the labels the cards show below 768 px", `FitTables.test.tsx` "the materials and works lists wrap long names and keep their row actions". Manual: T228 (spec 012; marked done, but no measured values recorded); T333 (spec 019, 2026-11-21: screens at 360 px and 1920 px pass); T344 (spec 020, 2026-11-21: 1280 px and 1920 px with no sideways scroll; at 360 px the lists are cards and only the editor table scrolls inside its frame). Production (T386, 2026-11-30): in Chrome's responsive mode on `https://<site>`, the login, registration, materials list and estimate pages have no horizontal page scroll at 360 px, and the layout is correct at 1280 px and 1920 px. | |
+| NFR-009 | Met | Spec `specs/012-cross-cutting-requirements`. Production (T386, 2026-11-30): a throwaway company with one estimate of 200 work lines and 400 material lines (about 100 KB of JSON, total about 74,471 EUR), created through the API. `GET /api/estimates/{id}` with curl, 5 requests: 0.365, 0.388, 0.395, 0.323 and 0.312 s. Chrome DevTools, cache disabled: Network Finish 485 ms, DOMContentLoaded 218 ms, Load 225 ms, the estimate request 101 ms; Performance: LCP 0.42 s, CLS 0.01, main thread busy about 130 ms. Recalculation after changing one line's quantity: INP 72 ms, and the request it caused took 102 ms (fetch, 4.7 kB). Limits: load < 3 s and recalculation < 1 s; both are within them. | |
 | NFR-010 | Met | Spec `specs/012-cross-cutting-requirements` (T111, T229, T230); PR #18. Tests: `ErrorMessages.test.tsx` "$name shows a Lithuanian message, never the server text" (table-driven over every page), `UnexpectedErrorTests.UnexpectedFailure_Returns500WithoutTechnicalDetails`, `EstimateLineEditing.test.tsx` "a price the server rejects shows the field's message, not the server's text". The API's ProblemDetails texts are in English (for example `ErrorResponseTests.Login_WrongPassword_Returns401WithGenericMessage`), but the client never shows them: no page reads the server message. | |
 | NFR-011 | Met | Specs `specs/003-viewer-account-management`, `specs/004-material-catalog-management`, `specs/005-work-catalog-management`, `specs/006-project-management`, `specs/007-estimate-creation-and-calculation` and `specs/008-estimate-status-workflow`; PRs #7, #8, #11, #13, #14 and #15. Tests: `RemoveProject.test.tsx` "cancelling the confirmation keeps the project", `RemoveViewer.test.tsx` "cancelling the confirmation keeps the Viewer", `RemoveWork.test.tsx` "cancelling the confirmation keeps the work", `RemoveWorkLine.test.tsx` "cancelling the confirmation keeps the work line", `EstimateStatus.test.tsx` "confirming asks first; cancelling sends nothing". `RemoveMaterial.test.tsx` "deleting a material asks for confirmation naming the material", `RemoveMaterial.test.tsx` "cancelling the confirmation keeps the material", `RemoveMaterial.test.tsx` "confirming deletes the material". | |
 | NFR-012 | Met | Specs `specs/012-cross-cutting-requirements` (T112, T227); PR #18. Tests: `Layout.test.tsx` "forms are prefilled with a decimal comma", `Layout.test.tsx` "the editor shows percentages the Lithuanian way", `EstimateExportTests.PercentageLabels_AreWrittenTheLithuanianWay`, `EstimateRefresh.test.tsx` "the dialog lists the changes, the lines not found and both totals in Lithuanian". `client/index.html`: `<html lang="lt">` and `<title>Smart Estimate Platform – statybos sąmatų rengimas</title>`. | |
-| NFR-013 | Partially met | Spec `specs/012-cross-cutting-requirements`. Manual: only Chrome checks are recorded (T228 in spec 012; T333 and T344 on 2026-11-21, with DevTools emulation). Planned: T386. | No check in Edge, Firefox or Safari is recorded, and no check names the browser versions. |
+| NFR-013 | Partially met | Spec `specs/012-cross-cutting-requirements`. Manual: Chrome checks T228 (spec 012) and T333, T344 (2026-11-21, DevTools emulation). Production (T386, 2026-11-30), scenario: login, Dashboard, Materials, Projects, the estimate page with quantity editing, logout. Chrome 158.0.8127.88 (arm64): works. Safari 18.6: works. Firefox: not tested (not installed). Edge: not tested (not installed). | Firefox and Edge were not tested, only one version of Chrome and Safari was tested, and it is not shown that they are the latest. |
 | NFR-014 | Partially met | Specs `specs/001-company-registration` and `specs/003-viewer-account-management`; PRs #1 and #7. The `User` entity holds only `FirstName`, `LastName` and `Email` as personal data, besides the password hash and the lockout and token fields; `Company` holds only `Name`. This is listed in `docs/security-review.md` (the data asset "Personal data (first name, last name, email)"). | No automated test asserts the stored fields; this was checked only by reading the code. |
 
 ## Business rules
