@@ -157,7 +157,7 @@ Checks repeated on 2026-11-30 for the deployment (T377):
 - `git ls-files | grep -E '(^|/)\.env$'` is empty: no `.env` is tracked. `deploy/env.example` holds only placeholders (`change-me`, `change-me.sslip.io`) and the example names `smart_estimate`.
 - History (233 commits, all branches): `git log --all -p -S"Password="` finds, besides the dummy above, only the Compose file's `${MYSQL_PASSWORD:?…}` reference, spec text, and the test constant `Server=db.internal;…;Password=connection-secret-42` in `ProductionLoggingTests`, which the test uses to prove that a connection string is never logged. In the history of `deploy/`, no added line holds a hex value of 32 or more characters (the length `openssl rand -hex` produces). The pattern scan (GitHub tokens, AWS keys, private keys, Slack tokens, JWTs) found nothing, and no `.env`, key, `secrets.json` or `.sql` dump was ever added and deleted.
 - Images: `docker run --rm --entrypoint env` on the production API image lists no variable whose name contains `jwt`, `password`, `secret` or `connectionstrings` (count 0). The secrets exist only in the running containers' environment, which only the `deploy` user (the `docker` group) can inspect. The `server/` and `client/` `.dockerignore` files exclude `.env*` and `appsettings.Development.json` from the build context.
-- Not recorded: whether every secret shows as `***` in the workflow logs (the last item of T377).
+- Workflow logs: the Deploy workflow log (2026-11-30) shows `***` for `SSH_PRIVATE_KEY` and `SSH_KNOWN_HOSTS` in the "Prepare SSH" step, so GitHub masks the secrets (the last item of T377).
 
 Result: no real secret in tracked files, history or images. OK.
 
