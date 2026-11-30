@@ -134,7 +134,7 @@ Reordering estimate lines.
 ID	Requirement	Priority
 FR-001	The system MUST allow a visitor to register by providing a name, surname, email, password, and company name. Registration MUST create a company and its Manager account.	Must have
 FR-002	The system MUST NOT allow registration if the email is already associated with another account.	Must have
-FR-003	The system MUST allow a user to log in with email and password, and to log out.	Must have
+FR-003	The system MUST allow a user to log in with email and password, and to log out. Logging out MUST invalidate every token issued to the user before it, on every device.	Must have
 FR-004	The system MUST allow a Manager to create a Viewer account (name, surname, email, temporary password) and remove it. A removed Viewer MUST immediately lose access.	Must have
 FR-005	The system MUST allow a Manager to set a new password for a Viewer.	Should have
 FR-006	The system MUST show and return to a user only their own company’s data.	Must have
@@ -241,7 +241,7 @@ Constraints
 
 The backend MUST be ASP.NET Core (.NET). A REST API serving data to the React interface.
 The frontend MUST be React. The user interface communicates with the backend only via an API (JSON), separate from server-side rendering.
-Authentication between React and ASP.NET Core MUST occur via tokens, not server-side session cookies, since the interface is a separate application (SPA). JWT Bearer was chosen for authentication in this project.
+Authentication between React and ASP.NET Core MUST occur via tokens, not server-side session cookies, since the interface is a separate application (SPA). JWT Bearer was chosen for authentication in this project. An access token is valid for 60 minutes. Logging out and a password reset revoke every earlier token through a per-user token version, which the server checks on every request.
 The system must work in a browser, without a separate installation on the user’s device.
 The interface and all messages shown to the user must be in Lithuanian.
 Monetary calculations must use a decimal type (C# decimal), not floating-point numbers (NFR-006), both in backend logic and in database column types.
@@ -289,7 +289,7 @@ Requirements and design phase.
 - **Backend:** ASP.NET Core Web API (.NET)
 - **ORM / Data Access:** Entity Framework Core
 - **Frontend:** React (Vite, TypeScript)
-- **Authentication:** ASP.NET Core Identity (password hashing) + JWT Bearer
+- **Authentication:** ASP.NET Core Identity (password hashing) + JWT Bearer (60-minute access tokens; logout and password reset revoke earlier tokens through a per-user token version checked on every request)
 
 ## Documentation
 - docs/requirements.md – full project requirements specification

@@ -8,7 +8,7 @@
 | Frontend | React + Vite + TypeScript | Component-based SPA fits the role-dependent, form-heavy UI; TypeScript reduces runtime errors in estimate calculation data. |
 | Database | MySQL (managed via MySQL Workbench) | Free relational database with an exact DECIMAL type for money values (NFR-006); managed with MySQL Workbench. |
 | ORM / data access | Entity Framework Core, with Microting.EntityFrameworkCore.MySql provider | Standard .NET data-access approach; provides migrations. Microting chosen over Pomelo because it actively tracks the current EF Core version, while Pomelo's latest release only supports EF Core 9. |
-| Authentication | ASP.NET Core Identity (hashing only) + JWT Bearer tokens | Identity's hasher; JWT fits a separate SPA + API architecture without server-side sessions. |
+| Authentication | ASP.NET Core Identity (hashing only) + JWT Bearer tokens | Identity's hasher; JWT fits a separate SPA + API architecture without server-side sessions. Tokens are not only left to expire: logout (`POST /api/auth/logout`) and a password reset increase the user's token version, so every earlier token is rejected on its next request (docs/security-review.md section 3, the "Logout" row). |
 | Backend testing | xUnit + WebApplicationFactory (integration tests) | Standard .NET test framework; integration tests verify role/company data isolation end-to-end. |
 | Frontend testing | Vitest + React Testing Library | Native Vite integration; tests component behaviour, not implementation details. |
 | Excel export | ClosedXML | Open-source, MIT-licensed, generates .xlsx server-side without commercial licensing concerns. |
