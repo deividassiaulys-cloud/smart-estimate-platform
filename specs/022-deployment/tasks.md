@@ -436,7 +436,7 @@
   - NFR-001: HTTPS only and a valid certificate (T375).
 
   Check: each row has a date and a measured value, or "not tested" with the reason.
-- [ ] T387 [US5] Release v1.0.0. **Developer, by hand**, after PR 5 is merged and its deployment's smoke test is green:
+- [X] T387 [US5] Release v1.0.0. **Developer, by hand**, after PR 5 is merged and its deployment's smoke test is green:
   - `git tag -a v1.0.0 <deployed merge commit> -m "v1.0.0"`, then `git push origin v1.0.0`;
   - `gh release create v1.0.0 --notes-file docs/releases/v1.0.0.md`.
 
@@ -513,7 +513,7 @@
   Checks:
   - every feature folder in `specs/` (21 folders) appears as `specs/<folder>`;
   - the "What is included" section mentions none of FR-025, FR-028, FR-029, copying, PDF or categories.
-- **T386** (developer checks, recorded by the agent on 2026-11-30 in docs/requirements-verification.md; branch `docs/t386-production-checks`):
+- **T386** (developer checks, recorded by the agent on 2026-11-30 in docs/requirements-verification.md; merged in PR #49; version tested `0414901`):
   - Version tested: `041490168214cb061acf1bf641072813d82a42ce` (PR #47). The later commits on `main` change only the Dashboard quick actions ("Skyriai", PR #48) and documentation, nothing that affects these checks.
   - **NFR-001, Met**:
     - `http://<site>/` returns `308 Permanent Redirect` to `https://<site>/`;
@@ -535,7 +535,11 @@
   - Counts after T386: 61 Met, 2 Partially met (NFR-013, NFR-014), 3 Deferred, 66 in total, recounted from the table rows.
   - The throwaway company `perf-<UTC timestamp>@perf.invalid` stays in production, with 20 materials, 20 works, one project and the estimate. It is removed with the same kind of cleanup SQL as the smoke companies (docs/deployment.md section 8), using the pattern `'perf-%@perf.invalid'`.
   - No address, test account or password is recorded; `<site>` stands for the production address.
-- Open: T387 (tag and release, developer).
+- **T387** (developer, 2026-11-30):
+  - The annotated tag `v1.0.0` points at `219458035dc06ab76dc108637b3a0d07c87d868c` (PR #49, the deployed merge commit). `git rev-parse 'v1.0.0^{commit}'` gives that SHA, and `git ls-remote --tags origin` shows the tag on GitHub.
+  - The GitHub Release `v1.0.0` is published (not a draft) from `docs/releases/v1.0.0.md`. Its text equals the file, apart from one trailing blank line (`gh release view v1.0.0`, compared with `diff`).
+  - `version` from `https://<site>/health` equals `git rev-parse 'v1.0.0^{commit}'`, as checked by the developer. The agent cannot read the production address.
+- Feature 022: every task T357–T387 is done.
 
 ## Phase 6: Polish (after each PR)
 
