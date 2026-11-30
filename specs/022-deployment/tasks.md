@@ -429,7 +429,7 @@
   - deferred features (FR-025, FR-028, FR-029).
 
   Check: every feature folder in `specs/` is mentioned, and nothing deferred is listed as included.
-- [ ] T386 [US5] Production manual checks, recorded in docs/requirements-verification.md with date and result. **Developer**, with the agent recording:
+- [X] T386 [US5] Production manual checks, recorded in docs/requirements-verification.md with date and result. **Developer**, with the agent recording:
   - NFR-008: 360 px, 1280 px and 1920 px on the live site;
   - NFR-009: an estimate with 200 lines loads in under 3 s and recalculates in under 1 s, measured in the browser's network and performance tools;
   - NFR-013: the two latest versions of Chrome, Edge, Firefox and Safari, as far as available; any browser that could not be tested is written down as such;
@@ -513,7 +513,29 @@
   Checks:
   - every feature folder in `specs/` (21 folders) appears as `specs/<folder>`;
   - the "What is included" section mentions none of FR-025, FR-028, FR-029, copying, PDF or categories.
-- Open: T386 (production manual checks, developer) and T387 (tag and release, developer).
+- **T386** (developer checks, recorded by the agent on 2026-11-30 in docs/requirements-verification.md; branch `docs/t386-production-checks`):
+  - Version tested: `041490168214cb061acf1bf641072813d82a42ce` (PR #47). The later commits on `main` change only the Dashboard quick actions ("Skyriai", PR #48) and documentation, nothing that affects these checks.
+  - **NFR-001, Met**:
+    - `http://<site>/` returns `308 Permanent Redirect` to `https://<site>/`;
+    - the certificate is from Let's Encrypt (`CN=YE2`), valid from 2026-11-30 to 2027-02-28;
+    - HSTS is sent;
+    - the smoke test runs over HTTPS without `-k` (T375, T376).
+  - **NFR-008, Met**: Chrome's responsive mode on the live site, covering login, registration, the materials list and the estimate page. There is no horizontal scroll at 360 px, and the layout is correct at 1280 px and 1920 px.
+  - **NFR-009, Met**: a throwaway company with one estimate of 200 work lines and 400 material lines (about 100 KB of JSON, total about 74,471 EUR), created through the API.
+    - `GET /api/estimates/{id}` with curl, 5 requests: 0.365, 0.388, 0.395, 0.323 and 0.312 s.
+    - Chrome DevTools, cache disabled: Network Finish 485 ms, DOMContentLoaded 218 ms, Load 225 ms, the estimate request 101 ms. Performance: LCP 0.42 s, CLS 0.01, main thread busy about 130 ms.
+    - Changing one line's quantity: INP 72 ms, and its request took 102 ms (fetch, 4.7 kB).
+    - Limits are load < 3 s and recalculation < 1 s.
+  - **NFR-013, Partially met**: tested with the scenario login, Dashboard, Materials, Projects, the estimate page with quantity editing, logout.
+    - Chrome 158.0.8127.88 (arm64): works.
+    - Safari 18.6: works.
+    - Firefox: not tested (not installed).
+    - Edge: not tested (not installed).
+    - Reason: Firefox and Edge were not tested, only one version of Chrome and Safari was tested, and it is not shown that they are the latest.
+  - Counts after T386: 61 Met, 2 Partially met (NFR-013, NFR-014), 3 Deferred, 66 in total, recounted from the table rows.
+  - The throwaway company `perf-<UTC timestamp>@perf.invalid` stays in production, with 20 materials, 20 works, one project and the estimate. It is removed with the same kind of cleanup SQL as the smoke companies (docs/deployment.md section 8), using the pattern `'perf-%@perf.invalid'`.
+  - No address, test account or password is recorded; `<site>` stands for the production address.
+- Open: T387 (tag and release, developer).
 
 ## Phase 6: Polish (after each PR)
 
