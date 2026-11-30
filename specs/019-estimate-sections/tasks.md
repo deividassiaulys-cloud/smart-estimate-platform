@@ -164,7 +164,7 @@
 - T333: docs/ux.md updated (screens 14, 15, 19, 20). The student did the browser check on 2026-11-21: quickstart steps 3–9 and the screens at 360 px and 1920 px all pass.
 - Quickstart step 2 done (2026-11-17): `AddSections` applied to the student's local MySQL database; all stored prices, rates, norms, quantities and percentages in 6 tables and all 3 estimate totals are identical before and after.
 - Found in the student's manual check: after a section quantity change, the work quantity fields kept the old value until a reload. Fixed (the quantity field is keyed by its value) with a regression test in EstimateSections.test.tsx; frontend 104 passed.
-- T334: `dotnet build` (0 warnings), `dotnet test` (368 passed), `npm run lint`, `npm run build` and `npm run test` (103 passed, three runs) all pass; `has-pending-model-changes` reports none. Quickstart step 2 (real MySQL before/after) and the manual UI steps were not run; the student must run step 2 before merging.
+- T334: `dotnet build` (0 warnings), `dotnet test` (368 passed), `npm run lint`, `npm run build` and `npm run test` (103 passed, three runs) all pass; `has-pending-model-changes` reports none. Quickstart step 2 (real MySQL before/after) was then done by the student on 2026-11-17, see "Quickstart step 2 done" above (also recorded in docs/testing-strategy.md section 3). The manual UI steps were not run.
 
 ## Dependencies
 
