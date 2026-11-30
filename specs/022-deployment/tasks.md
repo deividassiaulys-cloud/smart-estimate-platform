@@ -98,7 +98,7 @@
   - `http://localhost/` redirects to HTTPS.
   - `docker compose ps` and `ss -tlnp`/`lsof -i` show only 80 and 443 published.
   - `docker compose logs api` shows JSON lines.
-- [ ] T367 [US2] CI image build. **Developer, by hand**: a job `docker` in `.github/workflows/ci.yml` builds `server/` and `client/` with `docker/setup-buildx-action` and `docker/build-push-action` (`push: false`); the developer adds `docker` to the required checks of the ruleset `main-protection`. Check:
+- [X] T367 [US2] CI image build. **Developer, by hand**: a job `docker` in `.github/workflows/ci.yml` builds `server/` and `client/` with `docker/setup-buildx-action` and `docker/build-push-action` (`push: false`); the developer adds `docker` to the required checks of the ruleset `main-protection`. Check:
   - the PR's CI run shows `backend`, `frontend` and `docker` green;
   - on a throwaway branch, a deliberately broken `server/Dockerfile` turns `docker` red;
   - the ruleset lists `docker` (GitHub API, as checked for feature 021).
@@ -162,7 +162,7 @@
   - The API sent no HSTS for `localhost`, because ASP.NET Core never sends HSTS to localhost (as `HstsTests` notes); Caddy's HSTS covers the client.
   - Stopped with `docker compose -p sep-localcheck down -v`, which removed the volumes.
   - Not checked here: data surviving `down`/`up` needs a schema, so it moves to T369 (analysis finding G1).
-- **T367**: waiting for the developer (`.github/workflows/ci.yml` and the ruleset; the `deploy/` exception does not cover `.github/`).
+- **T367** (developer, 2026-11-30): the `docker` job in `.github/workflows/ci.yml` was merged in PR #43. It builds `server/` and `client/` with `docker/setup-buildx-action@v3` and `docker/build-push-action@v6` (`push: false`, GitHub Actions cache). The ruleset `main-protection` requires the status checks `backend`, `frontend` and `docker`, read through the GitHub API on 2026-11-30.
 - **Observation for T386/T380** (not part of this feature's tasks): the client's page title is still the Vite template's `client` (`client/index.html`). NFR-012 asks for a Lithuanian interface, so this should be noted in the requirements verification.
 
 ## Phase 3: PR `022-db-migrations` — User Story 3 (P1)
