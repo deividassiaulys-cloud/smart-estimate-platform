@@ -55,6 +55,35 @@ test("a Viewer's menu shows only Pagrindinis and Projektai", async () => {
   expect(menuLinks()).toEqual(['Pagrindinis', 'Projektai'])
 })
 
+function quickActionLinks() {
+  const list = screen.getByRole('heading', { name: 'Greiti veiksmai' }).nextElementSibling as HTMLElement
+  return within(list)
+    .getAllByRole('link')
+    .map((link) => [link.textContent, link.getAttribute('href')])
+}
+
+test("a Manager's Dashboard quick actions include Skyriai after Darbų katalogas, as in the menu", async () => {
+  renderAt('/dashboard', 'Manager')
+
+  await screen.findByRole('heading', { name: 'Greiti veiksmai' })
+  expect(quickActionLinks()).toEqual([
+    ['Projektai', '/projects'],
+    ['Medžiagų katalogas', '/materials'],
+    ['Darbų katalogas', '/works'],
+    ['Skyriai', '/catalog-sections'],
+    ['Komanda', '/team'],
+  ])
+})
+
+test("a Viewer's Dashboard quick actions have no Skyriai, as the menu has none", async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path === '/api/auth/me' ? { ...me, role: 1 } : [])))
+  renderAt('/dashboard', 'Viewer')
+
+  await screen.findByRole('heading', { name: 'Greiti veiksmai' })
+  expect(quickActionLinks()).toEqual([['Projektai', '/projects']])
+  expect(screen.queryByRole('link', { name: 'Skyriai' })).toBeNull()
+})
+
 test('the current page is marked', async () => {
   renderAt('/projects', 'Manager')
 
