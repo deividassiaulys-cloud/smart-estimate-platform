@@ -361,7 +361,9 @@
   - The server pulls the images without `docker login`, so both GHCR packages (`smart-estimate-api` and `smart-estimate-web`) were set to public after the first push (docs/deployment.md section 2.4).
   - `/health` reported the deployed SHA.
   - The smoke test runs over `https://` without `-k`, so a passing run also proves a publicly trusted certificate.
-  - The `curl -sI http://…` 308 check and the `openssl s_client` issuer check were not part of the facts reported for this run. The 308 was seen on the local stack (T366). NFR-001 is recorded with the T386 checks.
+  - HTTP to HTTPS (2026-11-30): `curl -sI http://<site>/` returns `HTTP/1.1 308 Permanent Redirect` with `Location: https://<site>/`.
+  - Certificate (SC-022-3, 2026-11-30): `openssl s_client … | openssl x509 -noout -issuer -dates` shows the issuer `C=US, O=Let's Encrypt, CN=YE2`, `notBefore=Nov 30 09:03:26 2026 GMT` and `notAfter=Feb 28 09:03:25 2027 GMT`.
+  - NFR-001 is recorded in docs/requirements-verification.md with the T386 checks.
 - **T376**, from outside:
   - ports 3306 and 8080 time out;
   - `https://<site>/` returns 200 with the client CSP, HSTS, `nosniff`, `no-referrer` and `X-Frame-Options: DENY`;
@@ -372,7 +374,7 @@
   - no hex value of 32 or more characters was ever added in the history of `deploy/`;
   - `docker run --rm --entrypoint env` on the production API image shows no `jwt`, `password`, `secret` or `connectionstrings` variable (count 0);
   - the section 7 history scan was repeated by the agent on 2026-11-30 (233 commits, all branches). It found nothing new except the test constant `connection-secret-42` in `ProductionLoggingTests`, a dummy used to prove that connection strings are not logged (docs/security-review.md section 7);
-  - not recorded: whether the workflow logs show `***` for every secret.
+  - the Deploy workflow log (2026-11-30) shows `***` for `SSH_PRIVATE_KEY` and `SSH_KNOWN_HOSTS` in the "Prepare SSH" step.
 - **T378** (developer, on the server): rollback drill with `IMAGE_TAG=<5631a6f full sha> ./deploy.sh`, then `IMAGE_TAG=<a183b14 full sha> ./deploy.sh`.
   - The two versions are the deploy workflow commit and the commit with `lang="lt"`, the Lithuanian title and the material-delete test (PR #46, NFR-011 and NFR-012 Met). There is no schema change between them.
   - After each run, `/health` reported the expected SHA, and the smoke test, run from the developer's computer with `EXPECTED_VERSION`, passed 8 of 8.
