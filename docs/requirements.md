@@ -283,7 +283,12 @@ price updates manual, and carries a high risk of errors.
 - Export to Excel
 
 ## Project Status
-Requirements and design phase.
+**v1.0.0, deployed.** All features are implemented except the deferred
+FR-025, FR-028 and FR-029, and the application runs in production on one
+server (first deployed on 2026-11-30). What is met,
+partly met or deferred, requirement by requirement, is in
+docs/requirements-verification.md, and the release notes are in
+docs/releases/v1.0.0.md.
 
 ## Technologies
 - **Backend:** ASP.NET Core Web API (.NET)
